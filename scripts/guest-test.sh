@@ -25,8 +25,13 @@ bind() {	# bind the controller to the given driver (vfio-pci or nvme)
 }
 
 echo "=== kernel $(uname -r)"
+# Under KVM the emulated IOMMU has no interrupt remapping, and VFIO then refuses
+# the device (EPERM). The driver polls and never uses interrupts, so allowing
+# this in the test VM is safe.
 for m in iommufd vfio vfio_iommu_type1 irqbypass vfio-pci-core vfio-pci nvme-auth nvme-core nvme; do
-	insmod /modules/$m.ko 2>/dev/null || { echo "insmod $m failed"; }
+	args=
+	[ $m = vfio_iommu_type1 ] && args=allow_unsafe_interrupts=1
+	insmod /modules/$m.ko $args 2>/dev/null || { echo "insmod $m failed"; }
 done
 [ -d /sys/kernel/iommu_groups/0 ] && ok "IOMMU is on" || bad "no IOMMU groups (intel_iommu=on?)"
 bind vfio-pci

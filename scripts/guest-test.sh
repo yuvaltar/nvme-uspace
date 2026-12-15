@@ -12,6 +12,9 @@ mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev
 mkdir -p /tmp
 dmesg -n 1
+# Drop boot messages so the final check sees only what happens during the tests
+# (under KVM with -cpu host the kernel can warn about the host CPU at boot).
+dmesg -c > /dev/null
 
 pass=0 failed=0
 ok()   { pass=$((pass + 1)); echo "ok   - $*"; }

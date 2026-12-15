@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build and test in QEMU (emulated NVMe + IOMMU)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install kernel, QEMU and busybox
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            linux-image-generic qemu-system-x86 busybox-static cpio zstd
+          sudo chmod 0644 /boot/vmlinuz-*
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Build (warnings are errors)
+        run: make
+
+      - name: Boot Linux in QEMU and run the tests
+        run: make test
